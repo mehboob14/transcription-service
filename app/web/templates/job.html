@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if job %}{{ job.original_filename }}{% else %}Not found{% endif %} - Audio Transcription{% endblock %}
+{% block main %}
+{% if not job %}
+<h1>Job not found</h1>
+<p class="lead">This job does not exist or is no longer available.</p>
+<p><a class="button" href="/">Start a new transcription</a></p>
+<script src="/static/common.js"></script>
+<script src="/static/gone.js" data-job-id="{{ job_id }}"></script>
+{% else %}
+<p><a href="/">&larr; New transcription</a></p>
+<section id="job" data-job-id="{{ job.id }}" data-status="{{ job.status }}">
+  <div class="title-row">
+    <h1>{{ job.original_filename }}</h1>
+    <p id="status" class="chip chip-{{ job.status }}" role="status" aria-live="polite">{{ status_label }}</p>
+  </div>
+  <progress id="job-progress" max="100" value="{{ job.percent }}" aria-label="Progress"
+            {% if job.status not in ('queued', 'processing') %}hidden{% endif %}></progress>
+
+  <ul class="stats">
+    <li><b>Format</b>{{ job.audio_metadata.format | upper }}</li>
+    <li><b>Duration</b>{{ job.audio_metadata.duration_seconds | hms }}</li>
+    <li><b>Size</b>{{ job.audio_metadata.size_bytes | filesize }}</li>
+    <li><b>Word timestamps</b>{{ 'On' if job.word_timestamps else 'Off' }}</li>
+  </ul>
+
+  {% if job.status == 'failed' %}
+  <div class="failed-box" role="alert">
+    <p><strong>{{ job.error.message }}</strong> <span class="hint">({{ job.error.code }})</span></p>
+    {% if can_retry %}<button type="button" id="retry">Retry</button><p id="retry-error" class="error" role="alert" hidden></p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if job.status == 'completed' and job.transcript %}
+  <div class="card">
+    <div class="card-head">
+      <h2>Transcript</h2>
+      <div class="tabs" role="group" aria-label="View">
+        <button type="button" id="tab-segments" aria-pressed="true">Timeline</button>
+        <button type="button" id="tab-text" aria-pressed="false">Full text</button>
+      </div>
+    </div>
+    <div class="card-head">
+      <div class="btn-row">
+        <span class="btn-label">Download</span>
+        {% for f in ('txt', 'json', 'srt', 'vtt') %}
+        <a class="button secondary" href="/api/v1/transcriptions/{{ job.id }}/download?format={{ f }}">{{ f | upper }}</a>
+        {% endfor %}
+      </div>
+      <button type="button" id="copy" class="secondary">Copy text</button>
+    </div>
+
+    {% if job.transcript.no_speech %}
+    <p class="empty">No speech was detected in this recording.</p>
+    {% else %}
+    <ol class="segments" id="panel-segments">
+      {% for s in job.transcript.segments %}
+      <li><time>{{ s.start | hms }}</time><span>{{ s.text }}</span></li>
+      {% endfor %}
+    </ol>
+    <p class="fulltext" id="panel-text" hidden>{{ job.transcript.text }}</p>
+    {% if job.transcript.words %}
+    <details>
+      <summary>Word timings ({{ job.transcript.words | length }} words)</summary>
+      <p class="words">{% for w in job.transcript.words %}<span class="w" tabindex="0" data-t="{{ w.start | round(2) }}–{{ w.end | round(2) }} s">{{ w.word }}</span> {% endfor %}</p>
+    </details>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+<script src="/static/common.js"></script>
+<script src="/static/job.js"></script>
+{% endif %}
+{% endblock %}

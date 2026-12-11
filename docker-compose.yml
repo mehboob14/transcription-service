@@ -1,0 +1,111 @@
+# Local/dev stack. Production adds the `prod` profile (Caddy) in task 10.1.
+# Secrets: GROQ_API_KEY goes to the worker only; the web container never receives it.
+
+x-app-env: &app-env
+  DATA_DIR: /data
+  REDIS_URL: redis://redis:6379/0
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  GROQ_MODEL: ${GROQ_MODEL:-whisper-large-v3}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+  MAX_DURATION_MINUTES: ${MAX_DURATION_MINUTES:-120}
+  FFPROBE_TIMEOUT_SECONDS: ${FFPROBE_TIMEOUT_SECONDS:-15}
+  CHUNK_SECONDS: ${CHUNK_SECONDS:-600}
+  CHUNK_OVERLAP_SECONDS: ${CHUNK_OVERLAP_SECONDS:-2}
+  PROVIDER_MAX_ATTEMPTS: ${PROVIDER_MAX_ATTEMPTS:-4}
+  PROCESSING_TIMEOUT_MINUTES: ${PROCESSING_TIMEOUT_MINUTES:-60}
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+  MAX_ACTIVE_JOBS: ${MAX_ACTIVE_JOBS:-20}
+  FAILED_AUDIO_RETENTION_HOURS: ${FAILED_AUDIO_RETENTION_HOURS:-24}
+  JOB_RETENTION_DAYS: ${JOB_RETENTION_DAYS:-7}
+  RATE_LIMIT_UPLOADS_PER_HOUR: ${RATE_LIMIT_UPLOADS_PER_HOUR:-10}
+  RATE_LIMIT_REQUESTS_PER_MINUTE: ${RATE_LIMIT_REQUESTS_PER_MINUTE:-120}
+  ENABLE_HSTS: ${ENABLE_HSTS:-false}
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *hardening
+    build: { context: ., target: runtime }
+    image: transcription-service:latest
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8000:8000" # localhost only; prod publishes via Caddy
+    volumes:
+      - data:/data
+    depends_on: [redis]
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *hardening
+    image: transcription-service:latest
+    command: ["celery", "-A", "app.worker", "worker", "--loglevel=INFO", "--concurrency=${WORKER_CONCURRENCY:-2}", "-B", "--schedule=/tmp/celerybeat-schedule"]
+    environment:
+      <<: *app-env
+      GROQ_API_KEY: ${GROQ_API_KEY:?set GROQ_API_KEY in .env}
+    volumes:
+      - data:/data
+    depends_on: [redis]
+    mem_limit: 1g
+    cpus: 1.0
+
+  redis:
+    <<: *hardening
+    image: redis:7.4.1-alpine
+    # No `ports:`: reachable only on the internal compose network.
+    user: "999:1000"  # run as the image's redis user directly; cap_drop ALL blocks the entrypoint's gosu switch
+    command: ["redis-server", "--appendonly", "yes", "--dir", "/data"]
+    volumes:
+      - redis-data:/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  test:
+    profiles: ["test"]
+    build: { context: ., target: test }
+    environment:
+      DATA_DIR: /tmp/data
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  live:  # real Groq contract test: docker compose --profile live run --rm live
+    profiles: ["live"]
+    build: { context: ., target: test }
+    env_file: .env
+    environment:
+      DATA_DIR: /tmp/data
+      LIVE_SAMPLE_AUDIO: /samples/jfk.flac
+    command: ["pytest", "-m", "live", "tests/live", "-p", "no:cacheprovider"]
+    volumes:
+      - ./samples:/samples:ro
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
+  redis-data:

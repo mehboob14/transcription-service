@@ -1,0 +1,12 @@
+.env
+.git
+.github
+.venv
+data
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+docs
+openspec
+.claude
