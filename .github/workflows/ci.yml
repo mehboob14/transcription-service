@@ -27,7 +27,7 @@ jobs:
       - name: Dependency vulnerabilities
         run: pip-audit -r requirements.lock --require-hashes
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
