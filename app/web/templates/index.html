@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Transcribe an audio file</h1>
+<p class="lead">Upload a recording and get the text with timestamps.</p>
+<form id="upload-form" class="card" novalidate>
+  <div class="field">
+    <label for="file">Audio file</label>
+    <input type="file" id="file" name="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm,.mp4" required
+           aria-describedby="limits">
+    <p id="limits" class="hint">
+      {{ formats }}. Up to {{ max_upload_mb }} MB and {{ max_duration_minutes }} minutes.
+    </p>
+  </div>
+  <div class="field check">
+    <input type="checkbox" id="word_timestamps" name="word_timestamps">
+    <label for="word_timestamps">Word-level timestamps</label>
+  </div>
+  <button type="submit" id="submit">Upload and transcribe</button>
+  <progress id="progress" max="100" value="0" hidden aria-label="Upload progress"></progress>
+  <p id="form-error" class="error" role="alert" hidden></p>
+</form>
+
+<section class="card" aria-labelledby="recent-h">
+  <h2 id="recent-h">Recent jobs</h2>
+  <p id="recent-empty" class="hint">Jobs you start in this browser show up here.</p>
+  <ul id="recent" class="recent"></ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/common.js"></script>
+<script src="/static/upload.js"></script>
+{% endblock %}

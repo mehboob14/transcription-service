@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Audio Transcription{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><a href="/" class="brand">Audio Transcription</a></header>
+  <main id="main">{% block main %}{% endblock %}</main>
+  <footer>
+    <p><a href="/docs">API docs</a></p>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
