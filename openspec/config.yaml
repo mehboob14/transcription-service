@@ -1,0 +1,37 @@
+schema: spec-driven
+
+# Project context, shown to AI when creating OpenSpec artifacts.
+context: |
+  Product: Audio Transcription Service (Software Engineer assessment).
+  Users upload an audio file and get back a full transcript with segment
+  timestamps, optional word timestamps, audio metadata, job status, clear
+  errors, and downloadable results (TXT, JSON, SRT, VTT).
+
+  Stack: Python 3.12, FastAPI, Pydantic v2 (+ pydantic-settings), FFmpeg/FFprobe,
+  Groq API (Whisper), Celery workers, Redis broker, SQLite job store via
+  SQLAlchemy 2.x, local filesystem for audio, Jinja2 templates for the UI,
+  Swagger/OpenAPI from FastAPI, Docker + Docker Compose, pytest + ruff.
+
+  Product docs live in docs/ (overview, requirements, journeys, modules, scope,
+  assumptions, architecture, implementation plan, testing, acceptance).
+  Read docs/06-assumptions-and-open-questions.md before changing limits or defaults.
+
+  Conventions:
+  - Smallest design that fully meets the specs; no speculative abstraction.
+  - One interface only where a test seam is needed (the transcription provider).
+  - All external input validated at the API boundary; ffmpeg/ffprobe called with
+    argument lists, never a shell string.
+  - Secrets only from environment variables; never logged.
+  - Every error returned to clients uses the documented error envelope and code.
+  - Security is a requirement (specs/security, docs/11-security.md): process execution only in
+    app/audio.py; filesystem access only through app/storage.py; no client text in paths, commands,
+    headers or logs; new endpoints must be job-id scoped and listed in the http-api spec.
+
+rules:
+  specs:
+    - Use SHALL/MUST and WHEN/THEN scenarios that a test can check.
+    - No library, class or function names in specs.
+  tasks:
+    - Every task states how it is verified.
+    - Each group ships its own tests and docs; the last group is integration only.
+    - Any task touching uploads, files, commands, secrets or endpoints includes its security tests.
